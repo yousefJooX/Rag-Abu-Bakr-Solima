@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
 from helpers.config import get_settings
-from models.db_schemes import DataChunk, Project
+from models.db_schemes import Asset, DataChunk, Project
 from models.enums.DataBaseEnum import DataBaseEnum
 from routes import base, data
 
@@ -15,8 +15,8 @@ from routes import base, data
 async def lifespan(app: FastAPI):
     """Make MongoDB available while the app runs and close the client on shutdown.
 
-    Store the client and selected database on the app and ensure both indexes
-    exist before serving requests.
+    Store the client and selected database on the app and ensure the indexes
+    for projects, chunks, and assets exist before serving requests.
     """
     settings = get_settings()
     mongo_conn = AsyncMongoClient(settings.MONGO_URI)
@@ -29,6 +29,9 @@ async def lifespan(app: FastAPI):
         )
         await app.db_client[DataBaseEnum.COLLECTION_CHUNK_NAME.value].create_indexes(
             DataChunk.get_indexes()
+        )
+        await app.db_client[DataBaseEnum.COLLECTION_ASSET_NAME.value].create_indexes(
+            Asset.get_indexes()
         )
         yield
     finally:

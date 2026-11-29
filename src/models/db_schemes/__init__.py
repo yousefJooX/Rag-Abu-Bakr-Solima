@@ -1,4 +1,5 @@
-"""Expose the Pydantic schemas that describe project and chunk records."""
+"""Expose the Pydantic schemas for assets, chunks, and projects."""
 
-from .project import Project
-from .data_chunk import DataChunk
+from .asset import Asset as Asset
+from .data_chunk import DataChunk as DataChunk
+from .project import Project as Project

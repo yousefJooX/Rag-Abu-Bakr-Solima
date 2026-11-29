@@ -106,7 +106,7 @@ cd ../src && uv run uvicorn main:app --reload --host 0.0.0.0 --port 5000
 ```
 
 If port `5000` is already in use, change `--port` to an available port such as `5001`.
-At startup the API ensures the project and chunk indexes exist in MongoDB.
+At startup the API ensures the project, chunk, and asset indexes exist in MongoDB.
 
 - API: http://localhost:5000/api/v1/
 - Interactive docs (Swagger): http://localhost:5000/docs
