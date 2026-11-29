@@ -55,13 +55,13 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 ```bash
 # 1) Clone
 git clone https://github.com/yousefJooX/mini-rag-.git mini-rag
-cd mini-rag
+cd mini-rag/src
 
 # 2) Create .venv + install Python 3.12 + all packages (exact versions from uv.lock)
 uv sync
 
 # 3) Environment variables
-cp .env.example .env
+test -e .env || cp .env.example .env
 ```
 
 Then open `.env` and fill in your own values (API keys etc.). `.env` is git-ignored — **never commit it**.
@@ -72,18 +72,43 @@ Then open `.env` and fill in your own values (API keys etc.). `.env` is git-igno
 | `APP_VERSION` | Application version |
 | `OPENAI_API_KEY` | Your OpenAI API key |
 | `NVIDIA_API_KEY` | Your NVIDIA NIM API key |
+| `MONGO_URI` | MongoDB connection string, using the host port `27007` and `authSource=admin` for the Compose setup |
+| `MONGO_DATABASE` | Application database name, for example `mini-rag` |
 
 > Whenever you add a new variable to `.env`, add it to `.env.example` too (with a fake value).
 
 ---
 
-## Run the server
+## Start MongoDB
+
+From the repository root, prepare the Docker environment file.
 
 ```bash
-uv run uvicorn main:app --reload --host 0.0.0.0 --port 5000
+cd docker
+test -e .env || cp .env.example .env
 ```
 
-- API: http://localhost:5000/welcome
+Set `MONGO_USER` and `MONGO_PASSWORD` in `docker/.env`, then start MongoDB from `docker/`.
+MongoDB is available on the local machine at `127.0.0.1:27007`.
+
+```bash
+docker compose up -d
+```
+
+The Compose credentials create the initial account when `docker/mongodb` is empty. For an existing database, manage accounts inside MongoDB with an existing administrator. Set `src/.env` to use a MongoDB account that can access the application database.
+
+## Run the API
+
+From `docker/`, move to `src/` and start Uvicorn.
+
+```bash
+cd ../src && uv run uvicorn main:app --reload --host 0.0.0.0 --port 5000
+```
+
+If port `5000` is already in use, change `--port` to an available port such as `5001`.
+At startup the API ensures the project, chunk, and asset indexes exist in MongoDB.
+
+- API: http://localhost:5000/api/v1/
 - Interactive docs (Swagger): http://localhost:5000/docs
 
 `uv run` uses the project's `.venv` automatically — no need to activate anything.
