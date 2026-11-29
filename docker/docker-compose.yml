@@ -3,10 +3,11 @@ services:
     image: mongo:9.0.4
     container_name: mongodb
     ports:
-      - "27007:27017"
+      # Keep the development database reachable only from this machine.
+      - "127.0.0.1:27007:27017"
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${joox}
-      MONGO_INITDB_ROOT_PASSWORD: ${joox}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?Set MONGO_USER in docker/.env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Set MONGO_PASSWORD in docker/.env}
     volumes:
       - ./mongodb:/data/db
     healthcheck:

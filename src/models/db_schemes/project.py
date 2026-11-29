@@ -3,6 +3,7 @@
 from pydantic import BaseModel, Field, validator
 from typing import Optional
 from bson.objectid import ObjectId
+from pymongo import ASCENDING, IndexModel
 
 class Project(BaseModel):
     """Represent a MongoDB project document.
@@ -26,3 +27,10 @@ class Project(BaseModel):
         """Allow the schema to hold a MongoDB ObjectId as a Python value."""
 
         arbitrary_types_allowed = True
+
+    @classmethod
+    def get_indexes(cls) -> list[IndexModel]:
+        """Describe the index used for lookups by the API's project ID."""
+        return [
+            IndexModel([("project_id", ASCENDING)], name="project_id_index_1")
+        ]
