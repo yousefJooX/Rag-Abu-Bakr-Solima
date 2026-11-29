@@ -4,15 +4,19 @@ import logging
 from typing import Annotated
 
 import aiofiles
+from aiofiles.os import remove as remove_file
 from fastapi import APIRouter, Depends, Request, UploadFile, status
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from pymongo.errors import ConnectionFailure, WriteConcernError
 
 from controllers import DataController, ProcessController
 from helpers.config import Settings, get_settings
 from models import ResponseSignal
+from models.AssetModel import AssetModel
 from models.ChunkModel import ChunkModel
-from models.db_schemes import DataChunk, Project
+from models.db_schemes import Asset, DataChunk, Project
+from models.enums.AssetTypeEnum import AssetTypeEnum
 from models.ProjectModel import ProjectModel
 
 from .schemes.data import ProcessRequest
@@ -31,7 +35,7 @@ async def upload_data(
     file: UploadFile,
     app_settings: Annotated[Settings, Depends(get_settings)],
 ):
-    """Save a file under its project and return the identifiers needed for processing."""
+    """Save the uploaded file, register its asset, and return both IDs."""
     data_controller = DataController()
 
     is_valid, result_signal = data_controller.validate_uploaded_file(file=file)
@@ -41,45 +45,60 @@ async def upload_data(
             content={"signal": result_signal}
         )
 
-    project_model = ProjectModel(
-        db_client=request.app.db_client
-        )
+    database = request.app.db_client
+    project_model = ProjectModel(db_client=database)
     try:
-        project = await project_model.get_project_or_create_one(
-            project_id=project_id
-            )
+        project = await project_model.get_project_or_create_one(project_id=project_id)
     except ValidationError:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"signal": ResponseSignal.PROJECT_ID_INVALID.value},
         )
 
+    file_created = False
     try:
         file_path, file_id = data_controller.generate_unique_filepath(
             orig_file_name=file.filename,
             project_id=project.project_id,
         )
         # Copy the upload in blocks so memory use stays bounded while writing.
-        async with aiofiles.open(file_path, "wb") as f:
+        async with aiofiles.open(file_path, "xb") as output_file:
+            file_created = True
             while chunk := await file.read(app_settings.FILE_DEFAULT_CHUNK_SIZE):
-                await f.write(chunk)
-    except Exception as e:
+                await output_file.write(chunk)
 
-        logger.error(f"Error while uploading file: {e}")
+        asset = Asset(
+            asset_project_id=project.id,
+            asset_type=AssetTypeEnum.FILE.value,
+            asset_name=file_id,
+            asset_size=file.size,
+            asset_config={"file_path": file_path},
+        )
+        asset_model = AssetModel(db_client=database)
+        asset_record = await asset_model.create_asset(asset)
+    except Exception as error:
+        logger.exception("Could not save upload for project %s", project_id)
+
+        # A connection or acknowledgment error can leave a saved asset pointing to this file.
+        write_outcome_unknown = isinstance(error, (ConnectionFailure, WriteConcernError))
+        if file_created and not write_outcome_unknown:
+            try:
+                await remove_file(file_path)
+            except OSError:
+                logger.exception("Could not remove the failed upload")
 
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.FILE_UPLOAD_FAILED.value
-            }
+            content={"signal": ResponseSignal.FILE_UPLOAD_FAILED.value},
         )
 
     return JSONResponse(
         content={
             "signal": ResponseSignal.FILE_UPLOADED_SUCCESSFULLY.value,
             "file_id": file_id,
+            "asset_id": str(asset_record.id),
             "project_id": project.project_id,
-        }
+        },
     )
 
 

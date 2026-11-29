@@ -16,7 +16,7 @@ class Asset(BaseModel):
     asset_project_id: ObjectId
     asset_type: str = Field(..., min_length=1)
     asset_name: str = Field(..., min_length=1)
-    asset_size: int = Field(ge=0, default=None)
+    asset_size: int | None = Field(default=None, ge=0)
     asset_config: dict = Field(default_factory=dict)
     asset_created_at: datetime = Field(default_factory=datetime.utcnow)
     asset_updated_at: datetime = Field(default_factory=datetime.utcnow)
@@ -25,9 +25,17 @@ class Asset(BaseModel):
     def get_indexes(cls) -> list[IndexModel]:
         """Describe indexes for finding assets by project or by project and name."""
         return [
-            IndexModel([("asset_project_id", ASCENDING)], name="asset_project_id_index_1"),
             IndexModel(
-                [("asset_project_id", ASCENDING), ("asset_name", ASCENDING)],
+                [
+                    ("asset_project_id", ASCENDING),
+                ],
+                name="asset_project_id_index_1",
+            ),
+            IndexModel(
+                [
+                    ("asset_project_id", ASCENDING),
+                    ("asset_name", ASCENDING),
+                ],
                 name="asset_project_id_name_index_1",
             ),
         ]
