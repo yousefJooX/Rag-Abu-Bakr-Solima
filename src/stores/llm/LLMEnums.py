@@ -12,6 +12,7 @@ class LLMEnums(Enum):
     NVIDIA = "nvidia"
     GEMINI = "gemini"
     HUGGINGFACE = "huggingface"
+    SOVEREIGNEG = "sovereigneg"
 
 
 class OpenAIEnums(Enum):

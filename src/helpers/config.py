@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
     HF_TOKEN: str | None = None
+    SOVEREIGNEG_API_KEY: str | None = None
     FILE_ALLOWED_TYPES: list[str]
     FILE_MAX_SIZE_MB: int
     FILE_DEFAULT_CHUNK_SIZE: int

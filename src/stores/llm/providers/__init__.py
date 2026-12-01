@@ -6,6 +6,7 @@ from .GeminiProvider import GeminiProvider
 from .HuggingFaceProvider import HuggingFaceProvider
 from .NvidiaProvider import NvidiaProvider
 from .OpenAiProvider import OpenAiProvider
+from .SovereignEGProvider import SovereignEGProvider
 
 __all__ = [
     "AnthropicProvider",
@@ -14,4 +15,5 @@ __all__ = [
     "HuggingFaceProvider",
     "NvidiaProvider",
     "OpenAiProvider",
+    "SovereignEGProvider",
 ]

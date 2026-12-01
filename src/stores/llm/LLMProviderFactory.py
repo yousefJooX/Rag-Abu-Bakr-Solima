@@ -13,6 +13,7 @@ from .providers import (
     HuggingFaceProvider,
     NvidiaProvider,
     OpenAiProvider,
+    SovereignEGProvider,
 )
 
 
@@ -25,6 +26,7 @@ class LLMProviderFactory:
         LLMEnums.ANTHROPIC: (AnthropicProvider, "ANTHROPIC_API_KEY"),
         LLMEnums.GEMINI: (GeminiProvider, "GEMINI_API_KEY"),
         LLMEnums.HUGGINGFACE: (HuggingFaceProvider, "HF_TOKEN"),
+        LLMEnums.SOVEREIGNEG: (SovereignEGProvider, "SOVEREIGNEG_API_KEY"),
     }
 
     def __init__(self, settings: Settings, clients: ExitStack):
