@@ -74,6 +74,7 @@ Then open `.env` and fill in your own values (API keys etc.). `.env` is git-igno
 | `NVIDIA_API_KEY` | Your NVIDIA NIM API key |
 | `GEMINI_API_KEY` | Optional Google AI Studio key for the Gemini provider |
 | `HF_TOKEN` | Optional Hugging Face token with permission to call Inference Providers |
+| `SOVEREIGNEG_API_KEY` | Optional SovereignEG key for chat and embeddings |
 | `MONGO_URI` | MongoDB connection string, using the host port `27007` and `authSource=admin` for the Compose setup |
 | `MONGO_DATABASE` | Application database name, for example `mini-rag` |
 
@@ -137,6 +138,26 @@ with ExitStack() as clients:
         vector = embedder.embed_text("Retrieval finds relevant document chunks.")
         print(len(vector) if vector else "No embedding returned")
 ```
+
+### Use SovereignEG for chat or embeddings
+
+Create an API key in the SovereignEG dashboard. Set `SOVEREIGNEG_API_KEY` in
+`src/.env` and choose `sovereigneg` for either task or both. For example:
+
+```dotenv
+SOVEREIGNEG_API_KEY=
+GENERATION_BACKEND=sovereigneg
+GENERATION_MODEL_ID=gpt-oss-20b
+EMBEDDING_BACKEND=sovereigneg
+EMBEDDING_MODEL_ID=Qwen/Qwen3-Embedding-0.6B
+EMBEDDING_MODEL_SIZE=1024
+```
+
+Replace the backend settings for the tasks you want to switch. Use the model's
+returned vector length for `EMBEDDING_MODEL_SIZE`. If you already have a vector
+index, rebuild it after switching embedding models. You can test the selected
+clients with the factory example above. For billing and hosting location, check
+the model card in the [SovereignEG catalog](https://sovereigneg.com/models).
 
 ---
 

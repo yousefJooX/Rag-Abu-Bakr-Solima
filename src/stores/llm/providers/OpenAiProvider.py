@@ -14,6 +14,8 @@ class OpenAiProvider(LLMInterface):
     provider_name = "OpenAI"
     user_role = OpenAIEnums.USER.value
     output_tokens_parameter = "max_completion_tokens"
+    default_api_url: str | None = None
+    resizable_embedding_prefixes: tuple[str, ...] = ("text-embedding-3-",)
 
     def __init__(
         self,
@@ -24,7 +26,7 @@ class OpenAiProvider(LLMInterface):
         default_generation_temperature: float | None = None,
     ):
         self.api_key = api_key
-        self.api_url = api_url
+        self.api_url = self.default_api_url if api_url is None else api_url
         self.default_input_max_characters = default_input_max_characters
         self.default_output_max_tokens = default_output_max_tokens
         self.default_generation_temperature = default_generation_temperature
@@ -104,7 +106,8 @@ class OpenAiProvider(LLMInterface):
             return None
 
         request_options = {}
-        if self.embedding_size is not None and self.embedding_model.startswith("text-embedding-3-"):
+        supports_custom_size = self.embedding_model.startswith(self.resizable_embedding_prefixes)
+        if supports_custom_size and self.embedding_size is not None:
             request_options["dimensions"] = self.embedding_size
 
         response = self.client.embeddings.create(
