@@ -10,6 +10,7 @@ dependencies = [
     "fastapi>=0.143.1",
     "langchain>=1.4.7",
     "langchain-community>=0.4.2",
+    "openai>=3.61.0",
     "pydantic-settings>=2.16.0",
     "pymongo>=4.19.0",
     "pymupdf>=2.0",
