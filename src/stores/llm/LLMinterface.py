@@ -1,32 +1,49 @@
-"""so  llm  interface we do  it  to make  sure that  we  can  use  any  llm  model  in  the  future  without  changing  the  code  or
-not  make a  new class  for  each  llm  model  we  want  to  use.  """
+"""Define the interface callers use to switch LLM providers."""
 
 from abc import ABC, abstractmethod
-# what is  interface in  python  it  is  a  class  that  defines  a  set  of  methods  that  must  be  implemented  by  any  class  that  inherits  from  it.
+
 
 class LLMInterface(ABC):
+    """An abstract base class lists the methods each provider must implement."""
 
-    @abstractmethod  # this fuction  is  abstract  and  must  be  implemented  by  any  class  that  inherits  from  LLMInterface if not work  do error
+    @abstractmethod
     def set_generation_model(self, model_id: str):
         """Set the generation model to use for text generation."""
         ...
 
-
     @abstractmethod
-    def set_embedding_model(self, model_id: str ,embedding_size: int ):
-        """Set the embedding model to use for text embeddings."""
+    def set_embedding_model(self, model_id: str, embedding_size: int):
+        """Set the embedding model and the vector size expected by the caller."""
         ...
 
     @abstractmethod
-    def generate_text(self, prompt: str ,chat_history: list[dict], max_output_tokens: int = None, temperature: float = None) -> str:
-        """Generate text based on the given prompt and return the generated text."""
+    def generate_text(
+        self,
+        prompt: str,
+        chat_history: list[dict],
+        max_output_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> str | None:
+        """Generate a reply and add the user message to history when text is returned."""
         ...
 
     @abstractmethod
-    def embed_text(self, text: str , document_type: str = None) -> list[float]:
-        """Generate an embedding for the given text and return it as a list of floats."""
+    def embed_text(self, text: str, document_type: str | None = None) -> list[float] | None:
+        """Generate an embedding if the provider supports embeddings."""
         ...
+
     @abstractmethod
-    def construct_prompt(self, prompt: str, role: str) -> str:
-        """Construct a prompt for the LLM based on the system and user messages."""
+    def construct_prompt(self, prompt: str, role: str) -> dict[str, str]:
+        """Build a message with a role and its text content."""
         ...
+
+    def _validate_embedding_size(
+        self, embedding: list[float], expected_size: int | None
+    ) -> list[float]:
+        actual_size = len(embedding)
+        if expected_size is not None and actual_size != expected_size:
+            raise ValueError(
+                f"{type(self).__name__} returned {actual_size} embedding dimensions. "
+                f"Expected {expected_size}."
+            )
+        return embedding
