@@ -15,7 +15,7 @@ from helpers.config import Settings, get_settings
 from models import ResponseSignal
 from models.AssetModel import AssetModel
 from models.ChunkModel import ChunkModel
-from models.db_schemes import Asset, DataChunk, Project
+from models.db_schemes import Asset, DataChunk
 from models.enums.AssetTypeEnum import AssetTypeEnum
 from models.ProjectModel import ProjectModel
 
@@ -104,62 +104,98 @@ async def upload_data(
 
 @data_router.post("/process/{project_id}")
 async def process_endpoint(request: Request, project_id: str, payload: ProcessRequest):
-    """Split a saved file, store its chunks, and return the chunks and insert count."""
+    """Process a saved file or all registered files in the project."""
+    database = request.app.db_client
+    project_model = ProjectModel(db_client=database)
     try:
-        Project(project_id=project_id)
+        project = await project_model.get_project_or_create_one(project_id=project_id)
     except ValidationError:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"signal": ResponseSignal.PROJECT_ID_INVALID.value},
         )
 
-    file_id = payload.file_id
-    do_reset = payload.do_reset
+    asset_model = AssetModel(db_client=database)
+    requested_file_id = payload.file_id
+    if requested_file_id is None:
+        project_assets = await asset_model.get_all_project_assets(
+            asset_project_id=project.id,
+            asset_type=AssetTypeEnum.FILE.value,
+        )
+        if not project_assets:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"signal": ResponseSignal.NO_FILES_ERROR.value},
+            )
+        files_to_process = [(asset.asset_name, asset.id) for asset in project_assets]
+    else:
+        asset_record = await asset_model.get_asset_record(
+            asset_project_id=project.id,
+            asset_name=requested_file_id,
+        )
+        if asset_record is None:
+            # A file uploaded before asset registration can still be processed by name.
+            files_to_process = [(requested_file_id, None)]
+        else:
+            files_to_process = [(asset_record.asset_name, asset_record.id)]
+
     process_controller = ProcessController(project_id=project_id)
-    file_content = process_controller.get_file_content(file_id=file_id)
-    if not file_content:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={"signal": ResponseSignal.FILE_PROCESSING_FAILED.value}
+    chunk_model = ChunkModel(db_client=database)
+    processed_files = 0
+    inserted_chunks = 0
+    file_chunks = []
+    for file_id, asset_id in files_to_process:
+        file_content = process_controller.get_file_content(file_id=file_id)
+        if not file_content:
+            logger.error("Error while processing file: %s", file_id)
+            if requested_file_id is not None:
+                signal = ResponseSignal.FILE_PROCESSING_FAILED
+                if asset_id is None:
+                    signal = ResponseSignal.FILE_ID_ERROR
+                return JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"signal": signal.value},
+                )
+            continue
+
+        file_chunks = process_controller.process_file_content(
+            file_content=file_content,
+            file_id=file_id,
+            chunk_size=payload.chunk_size,
+            overlap_size=payload.overlap_size,
         )
-    chunks = process_controller.process_file_content(
-        file_content=file_content,
-        file_id=file_id,
-        chunk_size=payload.chunk_size,
-        overlap_size=payload.overlap_size,
-    )
-    if not chunks:
-        return JSONResponse(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            content={"signal": ResponseSignal.FILE_PROCESSING_FAILED.value}
-        )
+        if not file_chunks:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"signal": ResponseSignal.FILE_PROCESSING_FAILED.value},
+            )
 
-    project_model = ProjectModel(db_client=request.app.db_client)
-    project = await project_model.get_project_or_create_one(project_id=project_id)
-    file_chunks_records = [
-        DataChunk(
-            chunk_text=chunk.page_content,
-            chunk_metadata=chunk.metadata,
-            chunk_order=order,
-            chunk_project_id=project.id,
-        )
-        for order, chunk in enumerate(chunks, start=1)
-    ]
-    chunk_model = ChunkModel(db_client=request.app.db_client)
+        chunk_records = [
+            DataChunk(
+                chunk_text=chunk.page_content,
+                chunk_metadata=chunk.metadata,
+                chunk_order=order,
+                chunk_project_id=project.id,
+                chunk_asset_id=asset_id,
+            )
+            for order, chunk in enumerate(file_chunks, start=1)
+        ]
 
-    # Validate and split the file first so a failed split leaves existing chunks in place.
-    if do_reset == 1:
-        _ = await chunk_model.delete_chunk_by_project_id(project_id=project.id)
+        # Keep existing chunks until the first file has been split successfully.
+        if payload.do_reset == 1 and processed_files == 0:
+            await chunk_model.delete_chunk_by_project_id(project_id=project.id)
 
-    inserted_chunks = await chunk_model.insert_chunks_bulk(chunks=file_chunks_records)
+        inserted_chunks += await chunk_model.insert_chunks_bulk(chunks=chunk_records)
+        processed_files += 1
 
-    return JSONResponse(
-        content={
-            "signal": ResponseSignal.FILE_PROCESSED_SUCCESSFULLY.value,
-            "file_id": file_id,
-            "num_chunks": len(chunks),
-            "chunks": [chunk.model_dump() for chunk in chunks],
-            "inserted_chunks": inserted_chunks,
-            "processed_files": 1,
-        }
-    )
+    response_content = {
+        "signal": ResponseSignal.FILE_PROCESSED_SUCCESSFULLY.value,
+        "inserted_chunks": inserted_chunks,
+        "processed_files": processed_files,
+    }
+    if requested_file_id is not None:
+        response_content["file_id"] = requested_file_id
+        response_content["num_chunks"] = len(file_chunks)
+        response_content["chunks"] = [chunk.model_dump() for chunk in file_chunks]
+
+    return JSONResponse(content=response_content)
