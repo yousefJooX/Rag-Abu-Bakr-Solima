@@ -1,22 +1,22 @@
 """Define the fields used to represent a stored text chunk."""
 
-from pydantic import BaseModel, Field, validator
-from typing import Optional
 from bson.objectid import ObjectId
+from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
 
-class DataChunk(BaseModel):
-    """Describe a chunk's text, source metadata, position, and owning project.
 
-    The positive chunk_order records the chunk's position. The chunk_project_id
-    links it to the project's MongoDB _id.
+class DataChunk(BaseModel):
+    """Describe a chunk's text, position, project, and source asset.
+
+    The source asset is optional for chunks saved before asset tracking.
     """
 
-    id: Optional[ObjectId] = Field(None, alias="_id")
+    id: ObjectId | None = Field(None, alias="_id")
     chunk_text: str = Field(..., min_length=1)
     chunk_metadata: dict
     chunk_order: int = Field(..., gt=0)
     chunk_project_id: ObjectId
+    chunk_asset_id: ObjectId | None = None
 
     class Config:
         """Allow MongoDB ObjectId values in this Pydantic schema."""

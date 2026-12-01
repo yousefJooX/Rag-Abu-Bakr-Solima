@@ -2,6 +2,7 @@
 
 from enum import Enum
 
+
 class ResponseSignal(str, Enum):
     """Share validation, success, and error messages between controllers and routes."""
 
@@ -13,3 +14,5 @@ class ResponseSignal(str, Enum):
     FILE_UPLOAD_FAILED = "File upload failed. Please try again."
     FILE_PROCESSED_SUCCESSFULLY = "File processed successfully."
     FILE_PROCESSING_FAILED = "File processing failed. Please try again."
+    NO_FILES_ERROR = "not_found_files"
+    FILE_ID_ERROR = "no_file_found_with_this_id"
