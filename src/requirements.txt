@@ -71,13 +71,19 @@ google-auth==2.63.1
     # via google-genai
 google-genai==3.6.1
     # via mini-rag
+grpcio==1.86.0
+    # via qdrant-client
 h11==0.16.0
     # via
     #   httpcore
     #   httpcore2
     #   uvicorn
+h2==4.4.1
+    # via httpx
 hf-xet==1.8.0 ; platform_machine == 'AMD64' or platform_machine == 'ARM64' or platform_machine == 'aarch64' or platform_machine == 'amd64' or platform_machine == 'arm64' or platform_machine == 'x86_64'
     # via huggingface-hub
+hpack==4.2.0
+    # via h2
 httpcore==1.0.9
     # via httpx
 httpcore2==2.16.0 ; sys_platform != 'emscripten'
@@ -89,6 +95,7 @@ httpx==0.28.1
     #   cohere
     #   langchain-core
     #   langgraph-sdk
+    #   qdrant-client
 httpx-sse==0.4.3
     # via langchain-community
 httpx2==2.16.0
@@ -104,6 +111,8 @@ huggingface-hub==2.5.0
     # via
     #   mini-rag
     #   tokenizers
+hyperframe==6.1.0
+    # via h2
 idna==3.20
     # via
     #   anyio
@@ -167,6 +176,7 @@ numpy==2.5.4
     #   langchain-community
     #   onnxruntime
     #   pymupdf
+    #   qdrant-client
 onnxruntime==1.31.0
     # via pymupdf
 openai==3.61.0
@@ -187,12 +197,16 @@ packaging==26.3
     #   langchain-core
     #   langsmith
     #   onnxruntime
+portalocker==4.4.2
+    # via qdrant-client
 propcache==0.5.4
     # via
     #   aiohttp
     #   yarl
 protobuf==7.36.2
-    # via onnxruntime
+    # via
+    #   onnxruntime
+    #   qdrant-client
 psutil==7.2.2
     # via pymupdf
 pyasn1==0.6.5
@@ -214,6 +228,7 @@ pydantic==2.14.1
     #   langsmith
     #   openai
     #   pydantic-settings
+    #   qdrant-client
 pydantic-core==2.50.1
     # via
     #   cohere
@@ -245,6 +260,8 @@ pyyaml==6.0.3
     #   langchain-core
     #   pymupdf
     #   uvicorn
+qdrant-client==1.20.0
+    # via mini-rag
 requests==2.34.2
     # via
     #   cohere
@@ -294,6 +311,7 @@ typing-extensions==4.16.0
     #   cohere
     #   fastapi
     #   google-genai
+    #   grpcio
     #   httpx2
     #   huggingface-hub
     #   langchain-core
@@ -314,6 +332,7 @@ typing-inspection==0.4.4
     #   pydantic-settings
 urllib3==2.8.0
     # via
+    #   qdrant-client
     #   requests
     #   types-requests
 uuid-utils==0.18.0
