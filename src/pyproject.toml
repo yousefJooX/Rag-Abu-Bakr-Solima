@@ -7,9 +7,14 @@ license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [
     "aiofiles>=25.1.0",
+    "anthropic>=2.15.0",
+    "cohere>=7.3.2",
     "fastapi>=0.143.1",
+    "google-genai>=3.6.1",
+    "huggingface-hub>=2.5.0",
     "langchain>=1.4.7",
     "langchain-community>=0.4.2",
+    "openai>=3.61.0",
     "pydantic-settings>=2.16.0",
     "pymongo>=4.19.0",
     "pymupdf>=2.0",

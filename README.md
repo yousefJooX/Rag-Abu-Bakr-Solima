@@ -72,10 +72,71 @@ Then open `.env` and fill in your own values (API keys etc.). `.env` is git-igno
 | `APP_VERSION` | Application version |
 | `OPENAI_API_KEY` | Your OpenAI API key |
 | `NVIDIA_API_KEY` | Your NVIDIA NIM API key |
+| `GEMINI_API_KEY` | Optional Google AI Studio key for the Gemini provider |
+| `HF_TOKEN` | Optional Hugging Face token with permission to call Inference Providers |
 | `MONGO_URI` | MongoDB connection string, using the host port `27007` and `authSource=admin` for the Compose setup |
 | `MONGO_DATABASE` | Application database name, for example `mini-rag` |
 
 > Whenever you add a new variable to `.env`, add it to `.env.example` too (with a fake value).
+
+### Try the Gemini provider
+
+Create an [API key in Google AI Studio](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY` in `src/.env`. From `src/`, run `uv run python` and try:
+
+```python
+from helpers.config import get_settings
+from stores.llm.providers import GeminiProvider
+
+provider = GeminiProvider(api_key=get_settings().GEMINI_API_KEY)
+with provider.client:
+    print(provider.generate_text("What is RAG?", chat_history=[]))
+    vector = provider.embed_text("Retrieval finds relevant document chunks.")
+    print(len(vector) if vector else "No embedding returned")
+```
+
+### Choose Hugging Face models
+
+The generation and embedding backends can be configured independently. Add a
+[Hugging Face token](https://huggingface.co/settings/tokens) and uncomment the
+settings for the tasks you want to enable in `src/.env`.
+
+```dotenv
+HF_TOKEN=
+GENERATION_BACKEND=huggingface
+GENERATION_MODEL_ID=Qwen/Qwen3-Next-80B-A3B-Instruct
+EMBEDDING_BACKEND=huggingface
+EMBEDDING_MODEL_ID=BAAI/bge-m3
+EMBEDDING_MODEL_SIZE=1024
+```
+
+You can replace either model ID. Check the model card for Inference Providers
+availability, the supported task, and the embedding dimension. If you already
+indexed documents, rebuild their embeddings when changing the embedding model.
+
+For a dedicated or self-hosted model, set `HF_GENERATION_URL` to the base URL of
+its OpenAI-compatible chat server or `HF_EMBEDDING_URL` to its feature-extraction
+endpoint (for example, the `/embed` URL of Text Embeddings Inference). The client
+sends `HF_TOKEN` to the configured server for authentication.
+
+FastAPI initializes the selected clients on startup. To try them directly
+from `src/` without MongoDB, run `uv run python` and use the factory:
+
+```python
+from contextlib import ExitStack
+
+from helpers.config import get_settings
+from stores.llm.LLMProviderFactory import LLMProviderFactory
+
+with ExitStack() as clients:
+    factory = LLMProviderFactory(get_settings(), clients)
+    generator = factory.create_generation_provider()
+    if generator is not None:
+        print(generator.generate_text("What is RAG?", chat_history=[]))
+    embedder = factory.create_embedding_provider()
+    if embedder is not None:
+        vector = embedder.embed_text("Retrieval finds relevant document chunks.")
+        print(len(vector) if vector else "No embedding returned")
+```
 
 ---
 
