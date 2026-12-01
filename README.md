@@ -243,14 +243,9 @@ pip install -r requirements.txt
 export PS1="\[\033[01;32m\]\u@\h:\w\n\[\033[00m\]\$ "
 ```
 
----
 
-## Project progress
 
-| Branch | Topic | My upgrades |
-|--------|-------|-------------|
-| `tut/001` | Project boilerplate: `.gitignore`, LICENSE, README, `.env.example`, `assets/` | — |
-| `tut/002` | Requirements + first FastAPI endpoint | Switched to `uv` (`pyproject.toml` + `uv.lock`), latest package versions, Python 3.12, Ruff, Arch setup docs |
+
 
 ## License
 
