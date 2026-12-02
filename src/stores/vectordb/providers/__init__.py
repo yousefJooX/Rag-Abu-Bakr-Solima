@@ -1,1 +1,3 @@
-"""Package for vector database provider implementations."""
+"""Expose the vector database providers available in mini-RAG."""
+
+from .QdrantDB import QdrantDB as QdrantDB

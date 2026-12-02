@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     APP_NAME: str
     APP_VERSION: str
     AUTHOR: str
+    MONGO_URI: str
+    MONGO_DATABASE: str
+    # ========================= LLM Config =========================
     OPENAI_API_KEY: str | None = None
     NVIDIA_API_KEY: str | None = None
     COHERE_API_KEY: str | None = None
@@ -22,8 +25,6 @@ class Settings(BaseSettings):
     FILE_ALLOWED_TYPES: list[str]
     FILE_MAX_SIZE_MB: int
     FILE_DEFAULT_CHUNK_SIZE: int
-    MONGO_URI: str
-    MONGO_DATABASE: str
 
     GENERATION_BACKEND: LLMEnums | None = None
     GENERATION_MODEL_ID: str | None = None
@@ -38,6 +39,11 @@ class Settings(BaseSettings):
     HF_EMBEDDING_URL: str | None = None
     HF_QUERY_PROMPT_NAME: str | None = None
     HF_DOCUMENT_PROMPT_NAME: str | None = None
+
+    # ========================= Vector DB Config =========================
+    VECTOR_DB_BACKEND: str = "qdrant"
+    VECTOR_DB_PATH: str = "qdrant_db"
+    VECTOR_DB_DISTANCE_METHOD: str = "cosine"
 
     @field_validator("GENERATION_BACKEND", "EMBEDDING_BACKEND", mode="before")
     @classmethod
