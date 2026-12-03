@@ -1,5 +1,6 @@
 """Create the FastAPI app and register its routes."""
 
+import logging
 from contextlib import ExitStack, asynccontextmanager
 
 from fastapi import FastAPI
@@ -9,21 +10,35 @@ from helpers.config import get_settings
 from models.AssetModel import AssetModel
 from models.db_schemes import DataChunk, Project
 from models.enums.DataBaseEnum import DataBaseEnum
-from routes import base, data
+from routes import base, data, nlp
 from stores.llm.LLMProviderFactory import LLMProviderFactory
+from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
+
+logger = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize configured model clients and ensure MongoDB indexes exist."""
+    """Initialize model and database clients, then close them on shutdown."""
     settings = get_settings()
     with ExitStack() as provider_clients:
         factory = LLMProviderFactory(settings, provider_clients)
+        vector_db_factory = VectorDBProviderFactory(settings)
+
         # Generation client uses the backend configured for answers.
         app.state.generation_client = factory.create_generation_provider()
 
         # Embedding client can use a different backend for retrieval vectors.
         app.state.embedding_client = factory.create_embedding_provider()
+        if app.state.embedding_client is None:
+            logger.info(
+                "No embedding backend configured. NLP indexing, search, and answers are unavailable."
+            )
+
+        vector_db = vector_db_factory.create()
+        vector_db.connect()
+        provider_clients.callback(vector_db.disconnect)
+        app.state.vector_db_client = vector_db
 
         mongo_conn = AsyncMongoClient(settings.MONGO_URI)
         try:
@@ -47,3 +62,4 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(base.base_router)
 app.include_router(data.data_router)
+app.include_router(nlp.nlp_router)

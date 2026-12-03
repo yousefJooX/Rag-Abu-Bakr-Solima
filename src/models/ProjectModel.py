@@ -37,10 +37,15 @@ class ProjectModel(BaseDataModel):
         access its fields the same way in both cases.
         """
         new_project = Project(project_id=project_id)
-        record = await self.collection.find_one({"project_id": project_id})
-        if record is None:
+        project = await self.get_project_by_id(project_id)
+        if project is None:
             return await self.create_project(new_project)
-        return Project(**record)
+        return project
+
+    async def get_project_by_id(self, project_id: str) -> Project | None:
+        """Return the project with the given public ID, if it exists."""
+        record = await self.collection.find_one({"project_id": project_id})
+        return Project(**record) if record is not None else None
 
     async def get_all_projects(
         self, page: int = 1, page_size: int = 10

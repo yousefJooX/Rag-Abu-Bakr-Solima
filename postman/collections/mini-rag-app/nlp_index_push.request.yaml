@@ -1,0 +1,8 @@
+$kind: http-request
+description: ""
+url: "{{api}}/api/v1/nlp/index/push/"
+method: POST
+body:
+  type: json
+  content: ""
+order: 4000
