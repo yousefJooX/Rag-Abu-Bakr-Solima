@@ -13,6 +13,7 @@ from .providers import (
     HuggingFaceProvider,
     NvidiaProvider,
     OpenAiProvider,
+    OpenRouterProvider,
     SovereignEGProvider,
 )
 
@@ -21,6 +22,7 @@ class LLMProviderFactory:
     # Each backend points to its provider class and its own credential setting.
     providers = {
         LLMEnums.OPENAI: (OpenAiProvider, "OPENAI_API_KEY"),
+        LLMEnums.OPENROUTER: (OpenRouterProvider, "OPENROUTER_API_KEY"),
         LLMEnums.COHERE: (CohereProvider, "COHERE_API_KEY"),
         LLMEnums.NVIDIA: (NvidiaProvider, "NVIDIA_API_KEY"),
         LLMEnums.ANTHROPIC: (AnthropicProvider, "ANTHROPIC_API_KEY"),

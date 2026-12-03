@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     MONGO_DATABASE: str
     # ========================= LLM Config =========================
     OPENAI_API_KEY: str | None = None
+    OPENROUTER_API_KEY: str | None = None
     NVIDIA_API_KEY: str | None = None
     COHERE_API_KEY: str | None = None
     ANTHROPIC_API_KEY: str | None = None

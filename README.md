@@ -139,6 +139,27 @@ with ExitStack() as clients:
         print(len(vector) if vector else "No embedding returned")
 ```
 
+### Use OpenRouter for chat or embeddings
+
+Add your [OpenRouter API key](https://openrouter.ai/keys) to `src/.env` and choose
+`openrouter` for either task or both.
+
+```dotenv
+OPENROUTER_API_KEY=
+GENERATION_BACKEND=openrouter
+GENERATION_MODEL_ID=openrouter/auto
+EMBEDDING_BACKEND=openrouter
+EMBEDDING_MODEL_ID=openai/text-embedding-3-small
+EMBEDDING_MODEL_SIZE=1536
+```
+
+Use the full model ID from the [chat model catalog](https://openrouter.ai/models)
+or the [embedding model catalog](https://openrouter.ai/docs/api/api-reference/embeddings/list-embeddings-models).
+`openrouter/auto` lets OpenRouter choose a chat model. To choose a specific model,
+set its ID in `GENERATION_MODEL_ID`. Set `EMBEDDING_MODEL_SIZE` to the selected
+embedding model's output dimension and rebuild existing vectors when switching
+embedding models. Use the factory example above to try both clients.
+
 ### Use SovereignEG for chat or embeddings
 
 Create an API key in the SovereignEG dashboard. Set `SOVEREIGNEG_API_KEY` in
