@@ -1,0 +1,12 @@
+$kind: http-request
+description: Ask a question about an indexed project and return the answer with its sources.
+url: "{{api}}/api/v1/nlp/index/answer/{{project_id}}"
+method: POST
+body:
+  type: json
+  content: |
+    {
+      "text": "What is this document about?",
+      "limit": 5
+    }
+order: 7000

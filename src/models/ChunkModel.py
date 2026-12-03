@@ -60,6 +60,22 @@ class ChunkModel(BaseDataModel):
             inserted_count += result.inserted_count
         return inserted_count
 
+    async def get_project_chunks(
+        self, project_id: ObjectId, page_no: int = 1, page_size: int = 50
+    ) -> list[DataChunk]:
+        """Return one page of a project's chunks in MongoDB ID order."""
+        if page_no < 1 or page_size < 1:
+            raise ValueError("page_no and page_size must be at least 1")
+
+        cursor = (
+            self.collection.find({"chunk_project_id": project_id})
+            .sort("_id", 1)
+            .skip((page_no - 1) * page_size)
+            .limit(page_size)
+        )
+        records = await cursor.to_list(length=page_size)
+        return [DataChunk(**record) for record in records]
+
     async def delete_chunk_by_project_id(self, project_id: ObjectId) -> int:
         """Delete a project's chunks and return how many were removed.
 

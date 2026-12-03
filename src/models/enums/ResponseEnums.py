@@ -1,4 +1,4 @@
-"""Define the messages returned by upload and processing endpoints."""
+"""Define the messages and signals returned by API endpoints."""
 
 from enum import Enum
 
@@ -16,3 +16,13 @@ class ResponseSignal(str, Enum):
     FILE_PROCESSING_FAILED = "File processing failed. Please try again."
     NO_FILES_ERROR = "not_found_files"
     FILE_ID_ERROR = "no_file_found_with_this_id"
+    PROJECT_NOT_FOUND = "project_not_found"
+    EMBEDDING_BACKEND_NOT_CONFIGURED = "embedding_backend_not_configured"
+    PROJECT_INDEX_NOT_FOUND = "project_index_not_found"
+    INSERT_INTO_VECTORDB_ERROR = "insert_into_vectordb_error"
+    INSERT_INTO_VECTORDB_SUCCESS = "insert_into_vectordb_success"
+    VECTORDB_COLLECTION_RETRIEVED = "vectordb_collection_retrieved"
+    VECTORDB_SEARCH_ERROR = "vectordb_search_error"
+    VECTORDB_SEARCH_SUCCESS = "vectordb_search_success"
+    RAG_ANSWER_ERROR = "rag_answer_error"
+    RAG_ANSWER_SUCCESS = "rag_answer_success"
