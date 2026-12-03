@@ -3,6 +3,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Request, status
+from openai import RateLimitError
 from starlette.concurrency import run_in_threadpool
 
 from controllers.NLPController import NLPController
@@ -146,9 +147,19 @@ async def answer_rag(request: Request, project_id: str, search_request: SearchRe
     if controller.generation_client is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Configure a generation backend.")
 
-    answer, sources = await run_in_threadpool(
-        controller.answer_rag_question, project, search_request.text, search_request.limit
-    )
+    try:
+        answer, sources = await run_in_threadpool(
+            controller.answer_rag_question, project, search_request.text, search_request.limit
+        )
+    except RateLimitError:
+        logger.warning("Model provider rate-limited an answer request for project %r.", project.project_id)
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "signal": ResponseSignal.MODEL_RATE_LIMITED.value,
+                "message": "The model provider is rate-limiting requests. Wait before trying again.",
+            },
+        ) from None
     if sources and (answer is None or not answer.strip()):
         logger.error(
             "Generation backend returned an empty answer for project %r.", project.project_id
