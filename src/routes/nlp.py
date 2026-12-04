@@ -3,6 +3,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Request, status
+from openai import RateLimitError
 from starlette.concurrency import run_in_threadpool
 
 from controllers.NLPController import NLPController
@@ -10,7 +11,7 @@ from models import ResponseSignal
 from models.ChunkModel import ChunkModel
 from models.db_schemes import Project
 from models.ProjectModel import ProjectModel
-from .schemes.nlp import AnswerResponse, PushRequest, SearchRequest
+from .schemes.nlp import AnswerRequest, AnswerResponse, PushRequest, SearchRequest
 
 nlp_router = APIRouter(prefix="/api/v1/nlp", tags=["api_v1", "nlp"])
 logger = logging.getLogger("uvicorn.error")
@@ -39,6 +40,7 @@ def _controller(request: Request) -> NLPController:
         vectordb_client=request.app.state.vector_db_client,
         embedding_client=request.app.state.embedding_client,
         generation_client=request.app.state.generation_client,
+        default_language=request.app.state.default_language,
     )
 
 
@@ -137,7 +139,7 @@ async def search_index(request: Request, project_id: str, search_request: Search
 
 
 @nlp_router.post("/index/answer/{project_id}", response_model=AnswerResponse)
-async def answer_rag(request: Request, project_id: str, search_request: SearchRequest):
+async def answer_rag(request: Request, project_id: str, answer_request: AnswerRequest):
     """Answer a question using the project's indexed chunks and return the sources."""
     project = await _get_project(request, project_id)
     controller = _controller(request)
@@ -146,9 +148,23 @@ async def answer_rag(request: Request, project_id: str, search_request: SearchRe
     if controller.generation_client is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Configure a generation backend.")
 
-    answer, sources = await run_in_threadpool(
-        controller.answer_rag_question, project, search_request.text, search_request.limit
-    )
+    try:
+        answer, sources = await run_in_threadpool(
+            controller.answer_rag_question,
+            project,
+            answer_request.text,
+            answer_request.limit,
+            language=answer_request.language,
+        )
+    except RateLimitError:
+        logger.warning("Model provider rate-limited an answer request for project %r.", project.project_id)
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "signal": ResponseSignal.MODEL_RATE_LIMITED.value,
+                "message": "The model provider is rate-limiting requests. Wait before trying again.",
+            },
+        ) from None
     if sources and (answer is None or not answer.strip()):
         logger.error(
             "Generation backend returned an empty answer for project %r.", project.project_id

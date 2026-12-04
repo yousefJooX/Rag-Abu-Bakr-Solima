@@ -40,6 +40,8 @@ async def lifespan(app: FastAPI):
         provider_clients.callback(vector_db.disconnect)
         app.state.vector_db_client = vector_db
 
+        app.state.default_language = settings.DEFAULT_LANGUAGE
+
         mongo_conn = AsyncMongoClient(settings.MONGO_URI)
         try:
             database = mongo_conn[settings.MONGO_DATABASE]
