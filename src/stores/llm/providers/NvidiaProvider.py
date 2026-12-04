@@ -23,6 +23,7 @@ class NvidiaProvider(OpenAiProvider):
         default_input_max_characters: int = 1000,
         default_output_max_tokens: int = 1000,
         default_generation_temperature: float = 0.1,
+        request_timeout: float = 60.0,
     ):
         super().__init__(
             api_key=api_key,
@@ -30,6 +31,7 @@ class NvidiaProvider(OpenAiProvider):
             default_input_max_characters=default_input_max_characters,
             default_output_max_tokens=default_output_max_tokens,
             default_generation_temperature=default_generation_temperature,
+            request_timeout=request_timeout,
         )
 
     def embed_text(self, text: str, document_type: str | None = None) -> list[float] | None:

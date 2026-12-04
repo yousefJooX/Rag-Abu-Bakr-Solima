@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     DEFAULT_OUTPUT_MAX_TOKENS: PositiveInt | None = None
     DEFAULT_GENERATION_TEMPERATURE: float | None = None
     OPENAI_API_URL: str | None = None
+    OPENAI_COMPATIBLE_TIMEOUT_SECONDS: PositiveInt = 60
+    OPENAI_EMBEDDING_QUERY_PREFIX: str = ""
+    OPENAI_EMBEDDING_DOCUMENT_PREFIX: str = ""
+    OLLAMA_API_URL: str | None = None
     HF_GENERATION_URL: str | None = None
     HF_EMBEDDING_URL: str | None = None
     HF_QUERY_PROMPT_NAME: str | None = None
