@@ -12,6 +12,7 @@ from .providers import (
     GeminiProvider,
     HuggingFaceProvider,
     NvidiaProvider,
+    OllamaProvider,
     OpenAiProvider,
     OpenRouterProvider,
     SovereignEGProvider,
@@ -22,6 +23,7 @@ class LLMProviderFactory:
     # Each backend points to its provider class and its own credential setting.
     providers = {
         LLMEnums.OPENAI: (OpenAiProvider, "OPENAI_API_KEY"),
+        LLMEnums.OLLAMA: (OllamaProvider, None),
         LLMEnums.OPENROUTER: (OpenRouterProvider, "OPENROUTER_API_KEY"),
         LLMEnums.COHERE: (CohereProvider, "COHERE_API_KEY"),
         LLMEnums.NVIDIA: (NvidiaProvider, "NVIDIA_API_KEY"),
@@ -37,7 +39,8 @@ class LLMProviderFactory:
 
     def create(self, backend: LLMEnums, *, api_url: str | None = None) -> LLMInterface:
         provider_type, key_name = self.providers[backend]
-        api_key = getattr(self.settings, key_name)
+        # Ollama's local OpenAI-compatible endpoint accepts a placeholder key.
+        api_key = getattr(self.settings, key_name) if key_name else "ollama"
         if not api_key or not api_key.strip():
             raise ValueError(f"Set {key_name} to use the {backend.value} backend.")
 
@@ -46,8 +49,15 @@ class LLMProviderFactory:
             "default_output_max_tokens": self.settings.DEFAULT_OUTPUT_MAX_TOKENS,
             "default_generation_temperature": self.settings.DEFAULT_GENERATION_TEMPERATURE,
         }
+        if issubclass(provider_type, OpenAiProvider):
+            options["request_timeout"] = self.settings.OPENAI_COMPATIBLE_TIMEOUT_SECONDS
+
         if backend == LLMEnums.OPENAI:
             api_url = self.settings.OPENAI_API_URL
+            options["embedding_query_prefix"] = self.settings.OPENAI_EMBEDDING_QUERY_PREFIX
+            options["embedding_document_prefix"] = self.settings.OPENAI_EMBEDDING_DOCUMENT_PREFIX
+        elif backend == LLMEnums.OLLAMA:
+            api_url = self.settings.OLLAMA_API_URL
 
         if backend == LLMEnums.HUGGINGFACE:
             options["query_prompt_name"] = self.settings.HF_QUERY_PROMPT_NAME or None

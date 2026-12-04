@@ -1,5 +1,8 @@
 $kind: http-request
-description: Ask a question about an indexed project and return the answer with its sources.
+description: >-
+  Ask a question about an indexed project and return the answer with its sources.
+  Provider errors identify embedding or generation in detail.operation.
+  A provider rate limit returns 429, unavailability returns 503, and a timeout returns 504.
 url: "{{api}}/api/v1/nlp/index/answer/{{project_id}}"
 method: POST
 body:

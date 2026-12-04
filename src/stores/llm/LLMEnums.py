@@ -7,6 +7,7 @@ class LLMEnums(Enum):
     """Identify the configured LLM provider."""
 
     OPENAI = "openai"
+    OLLAMA = "ollama"
     OPENROUTER = "openrouter"
     ANTHROPIC = "anthropic"
     COHERE = "cohere"

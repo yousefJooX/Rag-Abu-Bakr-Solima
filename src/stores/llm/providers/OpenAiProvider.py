@@ -24,18 +24,24 @@ class OpenAiProvider(LLMInterface):
         default_input_max_characters: int = 1000,
         default_output_max_tokens: int = 1000,
         default_generation_temperature: float | None = None,
+        embedding_query_prefix: str = "",
+        embedding_document_prefix: str = "",
+        request_timeout: float = 60.0,
     ):
         self.api_key = api_key
         self.api_url = self.default_api_url if api_url is None else api_url
         self.default_input_max_characters = default_input_max_characters
         self.default_output_max_tokens = default_output_max_tokens
         self.default_generation_temperature = default_generation_temperature
+        self.embedding_query_prefix = embedding_query_prefix
+        self.embedding_document_prefix = embedding_document_prefix
         self.generation_model: str | None = None
         self.embedding_model: str | None = None
         self.embedding_size: int | None = None
         self.client = OpenAI(
             api_key=self.api_key,
             base_url=self.api_url,
+            timeout=request_timeout,
         )
         self.logger = logging.getLogger(type(self).__module__)
 
@@ -106,6 +112,13 @@ class OpenAiProvider(LLMInterface):
             return None
 
         request_options = {}
+        if self.embedding_query_prefix or self.embedding_document_prefix:
+            prefix = (
+                self.embedding_query_prefix if document_type in ("query", "search_query")
+                else self.embedding_document_prefix
+            )
+            text = prefix + text
+            request_options["encoding_format"] = "float"
         supports_custom_size = self.embedding_model.startswith(self.resizable_embedding_prefixes)
         if supports_custom_size and self.embedding_size is not None:
             request_options["dimensions"] = self.embedding_size

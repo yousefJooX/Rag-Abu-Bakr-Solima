@@ -182,6 +182,83 @@ the model card in the [SovereignEG catalog](https://sovereigneg.com/models).
 
 ---
 
+## Run models locally
+
+Choose the embedding and generation backends independently. These examples
+assume FastAPI runs directly on your machine and reaches both model servers on
+loopback.
+
+### Hugging Face E5 embeddings
+
+Run Hugging Face Text Embeddings Inference (TEI) with the
+[multilingual E5 base model](https://huggingface.co/intfloat/multilingual-e5-base).
+This command uses the [x86-64 CPU image](https://huggingface.co/docs/text-embeddings-inference/en/supported_models)
+and caches the model weights in a Docker volume.
+
+```bash
+docker run --rm -p 127.0.0.1:8080:80 \
+  -v mini-rag-tei-cache:/data \
+  ghcr.io/huggingface/text-embeddings-inference:cpu-1.10 \
+  --model-id intfloat/multilingual-e5-base --pooling mean
+```
+
+Set these in `src/.env`. The app uses TEI's OpenAI-compatible embedding API.
+The prefixes are required for E5 retrieval in both Arabic and English. Keep the
+trailing spaces inside the quotes.
+
+```dotenv
+EMBEDDING_BACKEND=openai
+EMBEDDING_MODEL_ID=intfloat/multilingual-e5-base
+EMBEDDING_MODEL_SIZE=768
+OPENAI_API_URL=http://127.0.0.1:8080/v1
+OPENAI_API_KEY=local-tei
+OPENAI_EMBEDDING_QUERY_PREFIX="query: "
+OPENAI_EMBEDDING_DOCUMENT_PREFIX="passage: "
+```
+
+Restart FastAPI. After switching embedding models, rebuild each project's
+index with `POST /api/v1/nlp/index/push/{project_id}` and
+`{"do_reset": true}`. Use the same embedding model for the stored chunks and
+search queries. Update the prefix settings when switching to a model that
+expects a different input format. See the [TEI quick start](https://huggingface.co/docs/text-embeddings-inference/en/quick_tour).
+
+### Ollama for answers
+
+Install [Ollama](https://ollama.com/download), start `ollama serve` if the
+server is down, and download a chat model such as
+[`qwen3:4b`](https://ollama.com/library/qwen3:4b).
+
+```bash
+ollama pull qwen3:4b
+```
+
+```dotenv
+GENERATION_BACKEND=ollama
+GENERATION_MODEL_ID=qwen3:4b
+# Override this if your Ollama server uses another address.
+# OLLAMA_API_URL=http://127.0.0.1:11434/v1
+```
+
+Restart FastAPI and call the same `/api/v1/nlp/index/answer/{project_id}`
+endpoint. You can use Ollama with your current embedding backend, or combine it
+with local E5 to run both model calls on your machine. Changing generation
+alone lets you reuse the existing vector index.
+
+### Model failures and index rebuilds
+
+Model errors from indexing, search, and answer requests include
+`detail.operation` (`embedding` or `generation`). Rate limits return `429`,
+provider unavailability returns `503`, timeouts return `504`, and other
+provider failures return `502`. Index rebuilds serve the previous index until
+the replacement is ready. `OPENAI_COMPATIBLE_TIMEOUT_SECONDS` controls the
+timeout per SDK attempt for OpenAI-compatible providers, including NVIDIA,
+OpenRouter, Ollama, and TEI.
+
+When testing larger chunks, also review `DEFAULT_INPUT_MAX_CHARACTERS`. The
+answer response includes the excerpts that fit in the generation prompt. For
+example, try `4000` with five 500-character chunks and check the model's context
+limit and the actual sources returned.
+
 ## Start MongoDB
 
 From the repository root, prepare the Docker environment file.

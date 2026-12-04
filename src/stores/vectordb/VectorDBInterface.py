@@ -4,6 +4,10 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 
+class IndexConfigurationError(ValueError):
+    """The active index has incompatible vector settings for this rebuild."""
+
+
 class VectorDBInterface(ABC):
     @abstractmethod
     def connect(self) -> None:
@@ -31,7 +35,7 @@ class VectorDBInterface(ABC):
         ...
 
     @abstractmethod
-    def delete_collection(self, collection_name: str) -> bool:
+    def delete_collection(self, collection_name: str, *, unpublished_only: bool = False) -> bool:
         """Delete the entire collection and its stored vectors."""
         ...
 
@@ -40,6 +44,11 @@ class VectorDBInterface(ABC):
         self, collection_name: str, embedding_size: int, do_reset: bool = False
     ) -> bool:
         """Create a collection or reuse a compatible one unless reset is requested."""
+        ...
+
+    @abstractmethod
+    def publish_collection(self, name: str, staging_name: str, *, do_reset: bool) -> None:
+        """Make a completed staging collection the project's active index."""
         ...
 
     @abstractmethod

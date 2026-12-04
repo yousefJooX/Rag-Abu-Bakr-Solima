@@ -1,9 +1,9 @@
 """Expose indexing, semantic search, and question answering for projects."""
 
 import logging
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, status
-from openai import RateLimitError
 from starlette.concurrency import run_in_threadpool
 
 from controllers.NLPController import NLPController
@@ -11,10 +11,43 @@ from models import ResponseSignal
 from models.ChunkModel import ChunkModel
 from models.db_schemes import Project
 from models.ProjectModel import ProjectModel
+from stores.llm.provider_errors import ModelProviderError
+from stores.vectordb.VectorDBInterface import IndexConfigurationError
+
 from .schemes.nlp import AnswerRequest, AnswerResponse, PushRequest, SearchRequest
 
 nlp_router = APIRouter(prefix="/api/v1/nlp", tags=["api_v1", "nlp"])
 logger = logging.getLogger("uvicorn.error")
+
+
+def _model_http_error(error: ModelProviderError, project_id: str) -> HTTPException:
+    """Report upstream failures without logging prompts or provider response bodies."""
+    if error.status == 429:
+        code = status.HTTP_429_TOO_MANY_REQUESTS
+        signal = ResponseSignal.MODEL_RATE_LIMITED.value
+        message = "The model provider is rate-limiting requests."
+    elif error.timed_out or error.status in {408, 504}:
+        code = status.HTTP_504_GATEWAY_TIMEOUT
+        signal = "model_timeout"
+        message = "The model provider timed out."
+    elif error.status == 503:
+        code = status.HTTP_503_SERVICE_UNAVAILABLE
+        signal = "model_unavailable"
+        message = "The model provider is temporarily unavailable."
+    else:
+        code = status.HTTP_502_BAD_GATEWAY
+        signal = "model_request_failed"
+        message = "The model provider could not complete the request."
+
+    logger.warning(
+        "Model %s failed for project %r (upstream status %s, response status %d).",
+        error.operation, project_id, error.status, code,
+    )
+    return HTTPException(code, detail={
+        "signal": signal,
+        "operation": error.operation,
+        "message": message,
+    })
 
 
 async def _get_project(request: Request, project_id: str) -> Project:
@@ -86,20 +119,41 @@ async def index_project(request: Request, project_id: str, push_request: PushReq
     chunk_model = ChunkModel(request.app.db_client)
     inserted_items_count = 0
     page_no = 1
+    collection_name = controller.create_collection_name(project.project_id)
+    staging_name = f"{collection_name}__{uuid4().hex}"
+    published = False
+    try:
+        while chunks := await chunk_model.get_project_chunks(project.id, page_no):
+            chunks_ids = list(range(inserted_items_count, inserted_items_count + len(chunks)))
+            inserted_items_count += await run_in_threadpool(
+                controller.index_into_vector_db, project, chunks, chunks_ids,
+                collection_name=staging_name,
+            )
+            page_no += 1
 
-    while chunks := await chunk_model.get_project_chunks(project.id, page_no):
-        chunks_ids = list(range(inserted_items_count, inserted_items_count + len(chunks)))
-        inserted_items_count += await run_in_threadpool(
-            controller.index_into_vector_db,
-            project,
-            chunks,
-            chunks_ids,
-            do_reset=push_request.do_reset and page_no == 1,
+        if not inserted_items_count:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value
+            )
+        await run_in_threadpool(
+            controller.vectordb_client.publish_collection,
+            collection_name, staging_name, do_reset=push_request.do_reset,
         )
-        page_no += 1
-
-    if not inserted_items_count:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value)
+        published = True
+    except ModelProviderError as error:
+        raise _model_http_error(error, project.project_id) from None
+    except IndexConfigurationError as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
+    finally:
+        if not published:
+            try:
+                await run_in_threadpool(
+                    controller.vectordb_client.delete_collection,
+                    staging_name,
+                    unpublished_only=True,
+                )
+            except Exception:
+                logger.warning("Could not remove unfinished vector collection %s.", staging_name)
     return {
         "signal": ResponseSignal.INSERT_INTO_VECTORDB_SUCCESS.value,
         "inserted_items_count": inserted_items_count,
@@ -127,15 +181,14 @@ async def search_index(request: Request, project_id: str, search_request: Search
     controller = _controller(request)
     await _require_index(controller, project)
     _require_embedding_client(controller)
-    return {
-        "signal": ResponseSignal.VECTORDB_SEARCH_SUCCESS.value,
-        "results": await run_in_threadpool(
+    try:
+        results = await run_in_threadpool(
             controller.search_vector_db_collection,
-            project,
-            search_request.text,
-            search_request.limit,
-        ),
-    }
+            project, search_request.text, search_request.limit,
+        )
+    except ModelProviderError as error:
+        raise _model_http_error(error, project.project_id) from None
+    return {"signal": ResponseSignal.VECTORDB_SEARCH_SUCCESS.value, "results": results}
 
 
 @nlp_router.post("/index/answer/{project_id}", response_model=AnswerResponse)
@@ -156,20 +209,8 @@ async def answer_rag(request: Request, project_id: str, answer_request: AnswerRe
             answer_request.limit,
             language=answer_request.language,
         )
-    except RateLimitError:
-        logger.warning("Model provider rate-limited an answer request for project %r.", project.project_id)
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={
-                "signal": ResponseSignal.MODEL_RATE_LIMITED.value,
-                "message": "The model provider is rate-limiting requests. Wait before trying again.",
-            },
-        ) from None
+    except ModelProviderError as error:
+        raise _model_http_error(error, project.project_id) from None
     if sources and (answer is None or not answer.strip()):
-        logger.error(
-            "Generation backend returned an empty answer for project %r.", project.project_id
-        )
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, "The generation backend returned an empty answer."
-        )
+        raise _model_http_error(ModelProviderError("generation"), project.project_id)
     return {"answer": answer, "sources": sources}

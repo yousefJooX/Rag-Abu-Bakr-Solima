@@ -5,6 +5,7 @@ from unicodedata import name
 
 from models.db_schemes import DataChunk, Project
 from stores.llm.LLMinterface import LLMInterface
+from stores.llm.provider_errors import ModelProviderError, model_request
 from stores.llm.templates.template_parser import TemplateParser
 from stores.vectordb.VectorDBInterface import VectorDBInterface
 
@@ -41,9 +42,11 @@ class NLPController:
         chunks: list[DataChunk],
         chunks_ids: list[int],
         do_reset: bool = False,
+        *,
+        collection_name: str | None = None,
     ) -> int:
         """Embed a batch of project chunks and return the number stored in the index."""
-        collection_name = self.create_collection_name(project.project_id)
+        collection_name = collection_name or self.create_collection_name(project.project_id)
         texts = [chunk.chunk_text for chunk in chunks]
         metadata = [chunk.chunk_metadata for chunk in chunks]
         vectors = [self._embed(text, "document") for text in texts]
@@ -120,14 +123,16 @@ class NLPController:
             return None, []
 
         system_message = generator.construct_prompt(system_prompt, role="system")
-        answer = generator.generate_text(prompt=prompt, chat_history=[system_message])
+        with model_request("generation"):
+            answer = generator.generate_text(prompt=prompt, chat_history=[system_message])
         return answer, sources
 
     def _embed(self, text: str, document_type: str) -> list[float]:
         """Return a document or query vector and reject missing or empty embeddings."""
         if self.embedding_client is None:
             raise RuntimeError("No embedding backend is configured.")
-        vector = self.embedding_client.embed_text(text, document_type=document_type)
+        with model_request("embedding"):
+            vector = self.embedding_client.embed_text(text, document_type=document_type)
         if not vector:
-            raise RuntimeError("The embedding provider returned an empty vector.")
+            raise ModelProviderError("embedding")
         return vector
