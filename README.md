@@ -21,8 +21,8 @@ The default search limit is five chunks. For the answer route, the provider's in
 **Requirements** · Git, [uv](https://docs.astral.sh/uv/getting-started/installation/), Docker with Compose, and access to an embedding model and a generation model. The project uses Python 3.12.
 
 ```bash
-git clone https://github.com/yousefJooX/Rag-Abu-Bakr-Solima.git
-cd Rag-Abu-Bakr-Solima
+git clone https://github.com/yousefJooX/mini-rag-api.git
+cd mini-rag-api
 test -e docker/.env || cp docker/.env.example docker/.env
 test -e src/.env || cp src/.env.example src/.env
 ```
