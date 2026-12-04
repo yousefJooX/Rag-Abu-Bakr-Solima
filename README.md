@@ -8,39 +8,11 @@ The current release uses dense vector search with Qdrant. Embedding and generati
 
 ## Architecture
 
-### Document ingestion
+![Mini-RAG architecture showing document indexing and question answering](docs/images/mini-rag-architecture.png)
 
-```mermaid
-flowchart LR
-    A["PDF or text upload"] --> B["FastAPI upload endpoint"]
-    B --> C["Local file storage"]
-    B --> D[("MongoDB · projects and file records")]
-    C --> E["Extract text and split into overlapping chunks"]
-    E --> F[("MongoDB · chunks and metadata")]
-    F --> G["Embedding model"]
-    G --> H[("Qdrant · project vector index")]
-```
+**Document indexing.** FastAPI accepts PDF and UTF-8 text uploads and saves the files locally. It extracts text and splits it into overlapping chunks. MongoDB stores project records, file metadata, and chunks. The embedding model converts the chunks to vectors, and Qdrant indexes the vectors with their excerpts. A rebuild keeps the previous index available until the replacement is ready.
 
-MongoDB stores project records, file metadata, and processed chunks. Qdrant stores vectors and the associated excerpts for semantic search. A rebuild keeps the previous vector index available until the replacement is ready.
-
-### Question answering
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant API as FastAPI
-    participant Embed as Embedding model
-    participant Index as Qdrant
-    participant LLM as Generation model
-    Client->>API: Submit a question and project ID
-    API->>Embed: Embed the question
-    Embed-->>API: Query vector
-    API->>Index: Find the top matching chunks
-    Index-->>API: Ranked excerpts
-    API->>LLM: Question and numbered excerpts in an Arabic or English prompt
-    LLM-->>API: Answer with citations
-    API-->>Client: Answer and excerpts included in the prompt
-```
+**Question answering.** FastAPI embeds the query and searches the project's Qdrant index. It builds a prompt from the question and numbered excerpts, sends it to the generation model, and returns the answer with the excerpts included in the prompt.
 
 The default search limit is five chunks. For the answer route, the provider's input limit can reduce how many excerpts fit in the prompt. An optional `language` field selects the prompt locale. If omitted, the app detects Arabic letters and otherwise uses `DEFAULT_LANGUAGE`.
 
