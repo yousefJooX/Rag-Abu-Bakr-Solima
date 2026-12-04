@@ -18,6 +18,12 @@ class SearchRequest(BaseModel):
     limit: int = Field(default=5, ge=1)
 
 
+class AnswerRequest(SearchRequest):
+    """Accept a question and an optional prompt locale such as en, ar, or fr."""
+
+    language: str | None = None
+
+
 class AnswerSource(BaseModel):
     """Identify a vector record and the excerpt included in the answer prompt."""
 

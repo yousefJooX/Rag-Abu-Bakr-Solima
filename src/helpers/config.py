@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     VECTOR_DB_BACKEND: str = "qdrant"
     VECTOR_DB_PATH: str = "qdrant_db"
     VECTOR_DB_DISTANCE_METHOD: str = "cosine"
+    # ========================== Template Config ==================================
+    DEFAULT_LANGUAGE: str = "en"
 
     @field_validator("GENERATION_BACKEND", "EMBEDDING_BACKEND", mode="before")
     @classmethod
